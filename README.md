@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/tiny-checkers-01-run-20261201/bsvbox/tiny-checkers-4kb/rank.svg)](https://make.fun/bounty/tiny-checkers-01-run-20261201/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=tiny-checkers-01-run-20261201)
 [![reward](https://make.fun/badge/tiny-checkers-01-run-20261201/bsvbox/tiny-checkers-4kb/reward.svg)](https://make.fun/bounty/tiny-checkers-01-run-20261201?utm_source=github&utm_medium=readme&utm_campaign=tiny-checkers-01-run-20261201)
 
-A 4 KB alpha-beta checkers engine: fixed 30,000-node iterative-deepening search with capture quiescence, transposition table, killer and history move ordering. Deterministic, no model calls.
+A 4 KB alpha-beta checkers engine: adaptive node budget (20k opening, 35k midgame, 70k endgame), PVS, capture quiescence, transposition table, history move ordering. Deterministic, no model calls.
 
 ## Run it
 
