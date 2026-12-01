@@ -12,7 +12,7 @@ import sys
 import urllib.error
 import urllib.request
 
-BUDGET = 30000
+BUDGET = [22000]
 MAXD = 12
 FILES = "abcdefgh"
 
@@ -81,14 +81,20 @@ def gen_caps(b, s, i, path, caps, out):
         out.append((tuple(path), tuple(caps)))
 
 
-def gen(b, s):
-    """All legal moves for side s: list of (path, caps). Captures compulsory."""
-    caps = []
+def caps(b, s):
+    """Capture moves only (multi-jumps included)."""
+    out = []
     for i, p in enumerate(b):
         if p * s > 0:
-            gen_caps(b, s, i, [i], [], caps)
-    if caps:
-        return caps
+            gen_caps(b, s, i, [i], [], out)
+    return out
+
+
+def gen(b, s):
+    """All legal moves for side s: list of (path, caps). Captures compulsory."""
+    c = caps(b, s)
+    if c:
+        return c
     moves = []
     for i, p in enumerate(b):
         if p * s <= 0:
@@ -99,6 +105,18 @@ def gen(b, s):
             if b[step] == 0:
                 moves.append(((i, step), ()))
     return moves
+
+
+def has_move(b, s):
+    """True if side s has any quiet step (captures checked separately)."""
+    for i, p in enumerate(b):
+        if p * s > 0:
+            for dr, step, _ in NBR[i]:
+                if p == s and dr != s:
+                    continue
+                if b[step] == 0:
+                    return True
+    return False
 
 
 def do(b, mv):
@@ -158,23 +176,23 @@ def order(moves, b, s, ply):
                 score += 300
         score += HIST[path[0] * 32 + t] // 16
         return -score
-    return sorted(moves, key=key)
+    moves.sort(key=key)
+    return moves
 
 
 def qsearch(b, s, alpha, beta, ply):
     NODES[0] += 1
-    if NODES[0] > BUDGET:
+    if NODES[0] > BUDGET[0]:
         raise Abort
-    moves = gen(b, s)
-    if not moves:
+    moves = caps(b, s)
+    if not moves and not has_move(b, s):
         return -100000
     stand = ev(b, s)
     if stand >= beta:
         return beta
     if stand > alpha:
         alpha = stand
-    caps = [m for m in moves if m[1]]
-    for mv in order(caps, b, s, ply):
+    for mv in order(moves, b, s, ply):
         u = do(b, mv)
         sc = -qsearch(b, -s, -beta, -alpha, ply + 1)
         undo(b, mv, u)
@@ -187,11 +205,11 @@ def qsearch(b, s, alpha, beta, ply):
 
 def search(b, s, depth, alpha, beta, ply):
     NODES[0] += 1
-    if NODES[0] > BUDGET:
+    if NODES[0] > BUDGET[0]:
         raise Abort
     if depth <= 0:
         return qsearch(b, s, alpha, beta, ply)
-    key = (bytes([p + 2 for p in b]), s, depth)
+    key = (tuple(b), s, depth)
     ent = TT.get(key)
     if ent is not None:
         sc0, flag, _bm = ent
@@ -205,12 +223,20 @@ def search(b, s, depth, alpha, beta, ply):
     if not moves:
         return -100000 - depth
     moves = order(moves, b, s, ply)
+    if ent is not None and ent[2] is not None and ent[2] in moves:
+        moves.remove(ent[2])
+        moves.insert(0, ent[2])
     best = -1000000
     bestmv = None
     a = alpha
-    for mv in moves:
+    for idx, mv in enumerate(moves):
         u = do(b, mv)
-        sc = -search(b, -s, depth - 1, -beta, -a, ply + 1)
+        if idx == 0:
+            sc = -search(b, -s, depth - 1, -beta, -a, ply + 1)
+        else:
+            sc = -search(b, -s, depth - 1, -a - 1, -a, ply + 1)
+            if sc > a:
+                sc = -search(b, -s, depth - 1, -beta, -a, ply + 1)
         undo(b, mv, u)
         if sc > best:
             best = sc
@@ -244,6 +270,8 @@ def best_move(b, s):
         return moves[0]
     moves = order(moves, b, s, 0)
     best = moves[0]
+    n = sum(1 for p in b if p)
+    BUDGET[0] = 70000 if n <= 8 else (35000 if n <= 15 else 20000)
     NODES[0] = 0
     try:
         for depth in range(1, MAXD + 1):
